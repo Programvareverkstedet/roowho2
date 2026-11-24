@@ -15,7 +15,7 @@ use nix::{
     unistd,
 };
 use tokio::{io::unix::AsyncFd, time};
-use unicode_width::UnicodeWidthStr;
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 use uucore::utmpx::Utmpx;
 
 const TERM_WIDTH: usize = 79;
@@ -214,8 +214,18 @@ pub fn escape_and_wrap_content(input: &str, wrap_width: Option<usize>) -> String
 }
 
 fn pad_or_truncate(s: &str, width: usize) -> String {
-    let truncated: String = s.chars().take(width).collect();
-    format!("{truncated:<width$}")
+    let mut out = String::with_capacity(width);
+    let mut col = 0;
+    for ch in s.chars() {
+        let ch_width = ch.width().unwrap_or(0);
+        if col + ch_width > width {
+            break;
+        }
+        out.push(ch);
+        col += ch_width;
+    }
+    out.extend(std::iter::repeat_n(' ', width - col));
+    out
 }
 
 pub fn format_wall_message(
@@ -363,6 +373,14 @@ mod tests {
 
         assert_eq!(escape_and_wrap_content("æøå", Some(3)), "æøå");
         assert_eq!(escape_and_wrap_content("日本語", Some(4)), "日本\r\n語");
+    }
+
+    #[test]
+    fn pad_or_truncate_uses_terminal_columns() {
+        assert_eq!(pad_or_truncate("abc", 5), "abc  ");
+        assert_eq!(pad_or_truncate("abcdef", 3), "abc");
+        assert_eq!(pad_or_truncate("æøå", 4), "æøå ");
+        assert_eq!(pad_or_truncate("日本語", 5), "日本 ");
     }
 
     #[test]
