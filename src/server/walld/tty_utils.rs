@@ -15,6 +15,7 @@ use nix::{
     unistd,
 };
 use tokio::{io::unix::AsyncFd, time};
+use unicode_width::UnicodeWidthStr;
 use uucore::utmpx::Utmpx;
 
 const TERM_WIDTH: usize = 79;
@@ -195,16 +196,18 @@ pub fn escape_and_wrap_content(input: &str, wrap_width: Option<usize>) -> String
             ch.to_string()
         };
 
+        let rendered_width = rendered.width();
+
         if let Some(width) = wrap_width
             && col > 0
-            && col + rendered.len() > width
+            && col + rendered_width > width
         {
             out.push_str("\r\n");
             col = 0;
         }
 
         out.push_str(&rendered);
-        col += rendered.len();
+        col += rendered_width;
     }
 
     out
@@ -357,6 +360,9 @@ mod tests {
 
         let wrapped = escape_and_wrap_content("aaaa bbbb", Some(4));
         assert!(wrapped.contains("\r\n"));
+
+        assert_eq!(escape_and_wrap_content("æøå", Some(3)), "æøå");
+        assert_eq!(escape_and_wrap_content("日本語", Some(4)), "日本\r\n語");
     }
 
     #[test]
