@@ -1,27 +1,76 @@
 [![Coverage](https://pages.pvv.ntnu.no/Projects/roowho2/main/coverage/badges/for_the_badge.svg)](https://pages.pvv.ntnu.no/Projects/roowho2/main/coverage/)
 [![Docs](https://img.shields.io/badge/rust_docs-blue?style=for-the-badge&logo=rust)](https://pages.pvv.ntnu.no/Projects/roowho2/main/docs/roowho2_lib/)
 
-# roowhoo2
+# roowho2
 
-Reimplementation of a subset of linux' netkit tools.
+A modern reimplementation of some of the classic BSD/Linux netkit tools.
+
+Our boxes at [PVV](https://www.pvv.ntnu.no/) still use tools like `rwho` and `finger`,
+but the original implementations are unmaintained C code that run with excessive privileges.
+This reimplementation keeps the old wire formats, while trying to extend the tools functionality.
 
 ## Programs reimplemented
 
-- [ ] finger
-- [X] rwho/ruptime
-- [ ] rusers/rup
-- [ ] rwall
+> [!WARNING]
+> The entire project is still very much work in progress
 
-## Programs *not* reimplemented
+- [X] `rwho`/`ruptime`
+- [X] `finger` (remote finger is still missing)
+- [ ] `wall`/`write` (work has started)
+- [ ] `rusers`/`rup`
+- [ ] `rwall`
 
-- `rsh`/`rexec`/`rcp`/`rlogin`: use `ssh` + `scp`/`rsync`
-- `talk`: use a local irc server
-- `ping`/`telnet`/`ftp`/`tftp`/`write`: all of these you can get from other packages
-- `inetd`: either use a different distribution or use systemd socket activation
-- `timed`: use an ntp client
-- `biff`/`comsat`: nah
-- `ripquery`/`routed`: nuh-uh
-- `rpc*`: no need
+The query tools (`rwho`, `ruptime`, `finger`, ...) support `--json` output, and all clients ship with shell completions.
+
+## Usage
+
+### NixOS (recommended)
+
+The flake provides a NixOS module for ease of use.
+
+```nix
+{
+  inputs.roowho2.url = "git+https://git.pvv.ntnu.no/Projects/roowho2.git";
+
+  outputs = { nixpkgs, roowho2, ... }: {
+    nixosConfigurations.my-machine = nixpkgs.lib.nixosSystem {
+      modules = [
+        roowho2.nixosModules.default
+        {
+          nixpkgs.overlays = [ roowho2.overlays.default ];
+
+          services.roowho2 = {
+            enable = true;
+            settings = {
+              rwhod.ignoreUsers = [ "root" ];
+              fingerd.ignoreUsers = [ "root" ];
+            };
+          };
+        }
+      ];
+    };
+  };
+}
+```
+
+See [`nix/module.nix`](./nix/module.nix) for all options.
+
+### Debian
+
+Instructions will land here once [we publish a deb package](https://git.pvv.ntnu.no/Projects/roowho2/issues/6).
+
+### Client programs
+
+```console
+$ rwho              # who is using various machines on LAN
+$ rwho --all        # same as above, but also include idle users
+
+$ ruptime           # uptime, load and user count for each machine
+$ ruptime --json    # same as above, but machine readable
+
+$ finger            # who are logged in on the current machine
+$ finger alice      # detailed info about the user 'alice'
+```
 
 ## Development
 
